@@ -1,0 +1,242 @@
+import pandas as pd
+import numpy as np
+import seaborn as sns
+import matplotlib.pyplot as plt
+import warnings
+warnings.filterwarnings('ignore')
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix, classification_report
+df = pd.read_csv('/content/pokemon_complete_2025.csv')   # ✏️ CHANGE FILENAME HERE
+
+print('Shape:', df.shape)
+display(df.head())
+print('\nData types:\n', df.dtypes)
+print('\nMissing values:\n', df.isnull().sum())
+
+df = df.dropna()
+df = df.drop_duplicates()
+print('Cleaned shape:', df.shape)
+
+target_col = df.columns[-1]   # last column = target
+y_eda = df[target_col]
+
+# Class distribution
+print('Target value counts:\n', y_eda.value_counts())
+sns.countplot(x=y_eda)
+plt.title('Class Distribution')
+plt.tight_layout(); plt.show()
+
+# Correlation heatmap
+numeric_df = df.select_dtypes(include=[np.number])
+plt.figure(figsize=(10,6))
+sns.heatmap(numeric_df.corr(), annot=True, fmt='.2f', cmap='coolwarm')
+plt.title('Correlation Heatmap')
+plt.tight_layout(); plt.show()
+
+X = df.drop(columns=[target_col])
+y = df[target_col]
+
+X = pd.get_dummies(X)
+
+if y.dtype == 'object':
+    le = LabelEncoder()
+    y = le.fit_transform(y)
+    print('Classes:', le.classes_)
+
+print('X shape:', X.shape)
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+scaler = StandardScaler()
+X_train_sc = scaler.fit_transform(X_train)
+X_test_sc  = scaler.transform(X_test)
+
+print('Train:', X_train_sc.shape, ' | Test:', X_test_sc.shape)
+
+# Helper to print scores
+def show_scores(name, y_test, y_pred):
+    print(f'\n======= {name} =======')
+    print('Accuracy :', accuracy_score(y_test, y_pred))
+    print('Precision:', precision_score(y_test, y_pred, average='weighted', zero_division=0))
+    print('Recall   :', recall_score(y_test, y_pred, average='weighted', zero_division=0))
+    print('F1 Score :', f1_score(y_test, y_pred, average='weighted', zero_division=0))
+    print('\nConfusion Matrix:\n', confusion_matrix(y_test, y_pred))
+    print('\nClassification Report:\n', classification_report(y_test, y_pred, zero_division=0))
+
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+
+model = LinearRegression()
+model.fit(X_train_sc, y_train)
+y_pred = model.predict(X_test_sc)
+
+print('======= LINEAR REGRESSION =======')
+print('MAE  :', mean_absolute_error(y_test, y_pred))
+print('MSE  :', mean_squared_error(y_test, y_pred))
+print('RMSE :', np.sqrt(mean_squared_error(y_test, y_pred)))
+print('R2   :', r2_score(y_test, y_pred))
+
+# Actual vs Predicted plot
+plt.scatter(y_test, y_pred, alpha=0.5)
+plt.plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()], 'r--')
+plt.xlabel('Actual'); plt.ylabel('Predicted')
+plt.title('Linear Regression – Actual vs Predicted')
+plt.tight_layout(); plt.show()
+
+
+from sklearn.linear_model import LogisticRegression
+
+model = LogisticRegression(max_iter=1000)
+model.fit(X_train_sc, y_train)
+y_pred = model.predict(X_test_sc)
+
+show_scores('LOGISTIC REGRESSION', y_test, y_pred)
+
+
+from sklearn.naive_bayes import GaussianNB
+
+model = GaussianNB()
+model.fit(X_train_sc, y_train)
+y_pred = model.predict(X_test_sc)
+
+show_scores('NAIVE BAYES', y_test, y_pred)
+
+
+from sklearn.svm import SVC
+
+model = SVC(kernel='rbf', random_state=42)
+model.fit(X_train_sc, y_train)
+y_pred = model.predict(X_test_sc)
+
+show_scores('SVM', y_test, y_pred)
+
+
+
+from sklearn.tree import DecisionTreeClassifier
+
+model = DecisionTreeClassifier(max_depth=5, random_state=42)
+model.fit(X_train_sc, y_train)
+y_pred = model.predict(X_test_sc)
+
+show_scores('DECISION TREE', y_test, y_pred)
+
+
+from sklearn.linear_model import Perceptron
+
+model = Perceptron(max_iter=1000, random_state=42)
+model.fit(X_train_sc, y_train)
+y_pred = model.predict(X_test_sc)
+
+show_scores('PERCEPTRON', y_test, y_pred)
+
+
+
+from sklearn.neural_network import MLPClassifier
+
+model = MLPClassifier(hidden_layer_sizes=(128, 64, 32), activation='relu', solver='adam', max_iter=500, random_state=42)
+model.fit(X_train_sc, y_train)
+y_pred = model.predict(X_test_sc)
+
+show_scores('DEEP NEURAL NETWORK (MLP)', y_test, y_pred)
+
+
+from sklearn.ensemble import (
+    RandomForestClassifier,          # Bagging variant
+    BaggingClassifier,               # Bagging
+    GradientBoostingClassifier,      # Boosting
+    AdaBoostClassifier,              # Boosting
+    VotingClassifier                 # Voting
+)
+from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.svm import SVC
+
+# --- 7A: Random Forest (Bagging) ---
+rf = RandomForestClassifier(n_estimators=100, random_state=42)
+rf.fit(X_train_sc, y_train)
+show_scores('RANDOM FOREST (Bagging)', y_test, rf.predict(X_test_sc))
+
+# --- 7B: Bagging ---
+bag = BaggingClassifier(estimator=DecisionTreeClassifier(), n_estimators=50, random_state=42)
+bag.fit(X_train_sc, y_train)
+show_scores('BAGGING', y_test, bag.predict(X_test_sc))
+
+# --- 7C: Boosting (AdaBoost) ---
+ada = AdaBoostClassifier(n_estimators=100, random_state=42)
+ada.fit(X_train_sc, y_train)
+show_scores('ADABOOST (Boosting)', y_test, ada.predict(X_test_sc))
+
+# --- 7D: Boosting (Gradient Boosting) ---
+gb = GradientBoostingClassifier(n_estimators=100, random_state=42)
+gb.fit(X_train_sc, y_train)
+show_scores('GRADIENT BOOSTING', y_test, gb.predict(X_test_sc))
+
+# --- 7E: Voting Classifier ---
+vote = VotingClassifier(estimators=[
+    ('lr', LogisticRegression(max_iter=1000)),
+    ('dt', DecisionTreeClassifier(max_depth=5)),
+    ('rf', RandomForestClassifier(n_estimators=50, random_state=42))
+], voting='hard')
+vote.fit(X_train_sc, y_train)
+show_scores('VOTING CLASSIFIER', y_test, vote.predict(X_test_sc))
+
+
+
+
+
+# ✏️ CHANGE: replace these with any two models you trained
+from sklearn.linear_model import LogisticRegression
+from sklearn.naive_bayes import GaussianNB
+
+Model1 = LogisticRegression(max_iter=1000)         # ✏️ Model 1
+Model2 = GaussianNB()                              # ✏️ Model 2
+name1  = 'Logistic Regression'                    # ✏️ Name 1
+name2  = 'Naive Bayes'                            # ✏️ Name 2
+
+# Train and predict
+Model1.fit(X_train_sc, y_train); pred1 = Model1.predict(X_test_sc)
+Model2.fit(X_train_sc, y_train); pred2 = Model2.predict(X_test_sc)
+
+# Build comparison table
+def get_metrics(name, y_true, y_pred):
+    return {
+        'Model'    : name,
+        'Accuracy' : round(accuracy_score(y_true, y_pred), 4),
+        'Precision': round(precision_score(y_true, y_pred, average='weighted', zero_division=0), 4),
+        'Recall'   : round(recall_score(y_true, y_pred, average='weighted', zero_division=0), 4),
+        'F1 Score' : round(f1_score(y_true, y_pred, average='weighted', zero_division=0), 4)
+    }
+
+results = pd.DataFrame([get_metrics(name1, y_test, pred1),
+                        get_metrics(name2, y_test, pred2)])
+
+results = results.set_index('Model')
+print('\n======= MODEL COMPARISON =======')
+display(results)
+
+# Highlight best model
+best = results['F1 Score'].idxmax()
+print(f'\n✅ Best Model (by F1 Score): {best}')
+
+
+
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler as SC
+
+X_c = SC().fit_transform(df.select_dtypes(include=[np.number]))
+
+# Elbow method – find best k
+inertias = [KMeans(n_clusters=k, random_state=42, n_init='auto').fit(X_c).inertia_ for k in range(1, 11)]
+plt.plot(range(1, 11), inertias, 'bo-')
+plt.title('Elbow Method'); plt.xlabel('k'); plt.ylabel('Inertia')
+plt.tight_layout(); plt.show()
+
+# Apply K-Means with best k (change 3 if elbow says different)
+km = KMeans(n_clusters=3, random_state=42, n_init='auto')
+labels = km.fit_predict(X_c)
+
+print('======= K-MEANS CLUSTERING =======')
+print('Cluster sizes:', pd.Series(labels).value_counts().to_dict())
+print('Inertia      :', km.inertia_)
